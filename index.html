@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tabla Dinámica</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0f13;
+    --surface: #17171e;
+    --surface2: #1f1f2a;
+    --surface3: #272733;
+    --border: #2e2e3e;
+    --border2: #3a3a50;
+    --accent: #6c63ff;
+    --accent2: #a78bfa;
+    --accent3: #38bdf8;
+    --text: #e8e6f0;
+    --text2: #9b99b0;
+    --text3: #6b6982;
+    --success: #34d399;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+  }
+  .app-header {
+    background: linear-gradient(135deg, #1a1830 0%, #0f1622 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .app-header h1 { font-size: 20px; font-weight: 600; color: var(--text); letter-spacing: -0.3px; }
+  .app-header .subtitle { font-size: 13px; color: var(--text3); }
+  .logo { width: 36px; height: 36px; background: var(--accent); border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+
+  .container { max-width: 1400px; margin: 0 auto; padding: 24px 32px; }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed var(--border2);
+    border-radius: var(--radius);
+    padding: 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface);
+    margin-bottom: 24px;
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: #1e1c2e; }
+  .upload-zone input { display: none; }
+  .upload-icon { font-size: 40px; margin-bottom: 12px; }
+  .upload-zone h2 { font-size: 16px; color: var(--text); margin-bottom: 6px; }
+  .upload-zone p { color: var(--text2); font-size: 13px; }
+  .btn-upload {
+    display: inline-block; margin-top: 16px;
+    background: var(--accent); color: #fff; border: none;
+    padding: 9px 20px; border-radius: var(--radius-sm);
+    font-size: 13px; font-weight: 500; cursor: pointer; transition: opacity 0.2s;
+  }
+  .btn-upload:hover { opacity: 0.85; }
+
+  /* Panel sections */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 20px;
+  }
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; user-select: none;
+  }
+  .panel-header h3 { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.8px; }
+  .panel-body { padding: 20px; }
+  .toggle-icon { color: var(--text3); font-size: 16px; transition: transform 0.2s; }
+  .panel.collapsed .toggle-icon { transform: rotate(-90deg); }
+  .panel.collapsed .panel-body { display: none; }
+
+  /* Field checkboxes */
+  .fields-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 8px;
+  }
+  .field-search {
+  width: 100%;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  border-radius: 6px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13px;
+    
+  }
+    .field-search::placeholder {
+        color: var(--text3);
+  }
+  
+  .field-chip {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .field-chip:hover { border-color: var(--accent); }
+  .field-chip.active { background: #1e1c30; border-color: var(--accent); }
+  .field-chip input { accent-color: var(--accent); }
+  .field-chip label { cursor: pointer; color: var(--text); font-size: 13px; }
+  .field-type { font-size: 10px; padding: 2px 6px; border-radius: 4px; margin-left: auto; font-weight: 600; }
+  .type-num { background: #1a2e1a; color: var(--success); }
+  .type-txt { background: #1a1e30; color: var(--accent2); }
+  .type-date { background: #2a1e10; color: var(--warn); }
+
+  /* Role selector for fields */
+  .field-roles {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px;
+  }
+  .role-zone {
+    flex: 1; min-width: 200px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+  }
+  .role-zone h4 { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.7px; margin-bottom: 10px; }
+  .role-list { display: flex; flex-direction: column; gap: 6px; min-height: 40px; }
+  .role-item {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--surface3); border: 1px solid var(--border2);
+    border-radius: 5px; padding: 6px 10px; font-size: 12px;
+  }
+  .role-item .ri-name { flex: 1; color: var(--text); }
+  .role-item select {
+    background: var(--surface2); color: var(--text); border: 1px solid var(--border2);
+    border-radius: 4px; font-size: 11px; padding: 2px 4px; cursor: pointer;
+  }
+  .role-item .rm-btn { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 14px; padding: 0 2px; }
+  .role-item .rm-btn:hover { color: var(--danger); }
+
+  /* Filters */
+  .filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+  .filter-block label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+  .filter-options { display: flex; flex-wrap: wrap; gap: 6px; }
+  .filter-tag {
+    padding: 4px 10px; border-radius: 20px; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--border2); background: var(--surface2); color: var(--text2); transition: all 0.15s;
+  }
+  .filter-tag:hover { border-color: var(--accent2); color: var(--text); }
+  .filter-tag.selected { background: #1e1c30; border-color: var(--accent); color: var(--accent2); }
+
+  /* Subtotals config */
+  .subtotals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .subtotal-row {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 8px 12px;
+  }
+  .subtotal-row label { flex: 1; font-size: 13px; color: var(--text); }
+  .subtotal-row input[type="checkbox"] { accent-color: var(--accent); }
+  .subtotal-row select {
+    background: var(--surface3); color: var(--text); border: 1px solid var(--border2);
+    border-radius: 4px; font-size: 12px; padding: 3px 6px;
+  }
+
+  /* Actions */
+  .action-bar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    padding: 9px 18px; border-radius: var(--radius-sm); font-size: 13px;
+    font-weight: 500; cursor: pointer; border: none; transition: all 0.15s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #5a52d5; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border2); }
+  .btn-secondary:hover { border-color: var(--accent); }
+  .btn-danger { background: transparent; color: var(--danger); border: 1px solid #4a2020; }
+  .btn-danger:hover { background: #2a1010; }
+
+  /* Pivot Table */
+  .pivot-wrapper { overflow: auto; border-radius: var(--radius); border: 1px solid var(--border); }
+  table.pivot {
+    width: 100%; border-collapse: collapse;
+    background: var(--surface);
+  }
+  table.pivot th {
+    background: var(--surface2);
+    color: var(--text2); font-size: 12px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    padding: 10px 14px; text-align: left;
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 2;
+  }
+  table.pivot th.col-header {
+    background: var(--surface3); color: var(--accent2);
+    text-align: right;
+  }
+  /* Hierarchical column headers */
+  table.pivot th.col-group {
+    text-align: center;
+    background: var(--surface3);
+    color: var(--accent2);
+    font-weight: 600;
+    border-bottom: 1px solid var(--border2);
+  }
+  
+  /* Smaller font for deeper levels */
+  table.pivot thead tr:nth-child(1) th { font-size: 13px; }
+  table.pivot thead tr:nth-child(2) th { font-size: 12px; }
+  table.pivot thead tr:nth-child(3) th { font-size: 11px; }
+  table.pivot td {
+    padding: 9px 14px; border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--border); font-size: 13px; color: var(--text);
+  }
+  table.pivot td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.pivot tr.subtotal-row td {
+    background: #1a1a25; color: var(--accent2); font-weight: 600; font-size: 12px;
+  }
+  table.pivot tr.total-row td {
+    background: #1c1830; color: var(--accent); font-weight: 700;
+    border-top: 2px solid var(--accent);
+  }
+  table.pivot tr:not(.subtotal-row):not(.total-row):hover td { background: #1e1e2a; }
+  table.pivot td.indent-1 { padding-left: 28px; }
+  table.pivot td.indent-2 { padding-left: 44px; }
+
+  /* Chart */
+  .chart-container { 
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px; margin-top: 20px;
+  }
+  .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .chart-header h3 { font-size: 15px; color: var(--text); font-weight: 500; }
+  .chart-type-btns { display: flex; gap: 6px; }
+  .chart-type-btns button {
+    padding: 5px 12px; border-radius: 5px; font-size: 12px; cursor: pointer;
+    background: var(--surface2); color: var(--text2); border: 1px solid var(--border2); transition: all 0.15s;
+  }
+  .chart-type-btns button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  canvas#mainChart { max-height: 380px; }
+
+  /* Status badges */
+  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px;
+    border-radius: 20px; font-size: 12px; font-weight: 500; }
+  .badge-info { background: #1a1e30; color: var(--accent3); border: 1px solid #1e2f50; }
+  .badge-count { background: #1a2a1a; color: var(--success); border: 1px solid #1a3a1a; }
+
+  .section-title {
+    font-size: 12px; color: var(--text3); text-transform: uppercase;
+    letter-spacing: 1px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .empty-state { text-align: center; padding: 40px; color: var(--text3); }
+  .empty-state .big { font-size: 36px; margin-bottom: 10px; }
+
+  .row-count { font-size: 12px; color: var(--text3); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  .help-text { font-size: 12px; color: var(--text3); margin-top: 8px; }
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+  .flex-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+  /* Drag handle */
+  .drag-handle { color: var(--text3); cursor: grab; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div class="logo">📊</div>
+  <div>
+    <h1>Tabla Dinámica</h1>
+    <div class="subtitle">Análisis interactivo de datos CSV</div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Upload Zone -->
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" id="csvInput" accept=".csv">
+    <div class="upload-icon">📂</div>
+    <h2>Cargar archivo CSV</h2>
+    <p>Arrastra un archivo CSV aquí o haz clic para seleccionarlo</p>
+    <p style="margin-top:6px; color: var(--text3); font-size:12px;">El archivo debe estar en la misma carpeta. Nombre sugerido: <code style="background:#1e1e2a;padding:2px 6px;border-radius:4px;">datos.csv</code></p>
+    <button class="btn-upload" onclick="document.getElementById('csvInput').click()">Seleccionar archivo</button>
+  </div>
+
+  <!-- Config Panel (hidden initially) -->
+  <div id="configArea" style="display:none">
+
+    <div class="flex-row" style="margin-bottom:16px;">
+      <span class="badge badge-info" id="fileLabel">📄 —</span>
+      <span class="badge badge-count" id="rowCount">0 filas</span>
+    </div>
+
+    <!-- Column selector -->
+    <div class="panel" id="panelCols">
+      <div class="panel-header" onclick="togglePanel('panelCols')">
+        <h3>1 · Seleccionar columnas</h3>
+        <span class="toggle-icon">▾</span>
+      </div>
+      <div class="panel-body">
+        <p class="help-text" style="margin-bottom:12px;">Marca las columnas que quieres usar en el análisis.</p>
+        <input
+            type="text"
+            id="fieldSearch"
+            placeholder="Buscar campo..."
+            class="field-search"
+            oninput="filterAvailableFields(this.value)"
+        >
+        <div class="fields-grid" id="fieldsGrid"></div>
+        <div class="divider"></div>
+        <div class="section-title">Asignar roles</div>
+        <div class="field-roles">
+          <div class="role-zone" id="zoneRows">
+            <h4>🔽 Filas</h4>
+            <div class="role-list" id="rowsList"></div>
+          </div>
+          <div class="role-zone" id="zoneCols">
+            <h4>➡️ Columnas</h4>
+            <div class="role-list" id="colsList"></div>
+          </div>
+          <div class="role-zone" id="zoneVals">
+            <h4>∑ Valores</h4>
+            <div class="role-list" id="valsList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="panel" id="panelFilters">
+      <div class="panel-header" onclick="togglePanel('panelFilters')">
+        <h3>2 · Filtros</h3>
+        <span class="toggle-icon">▾</span>
+      </div>
+      <div class="panel-body">
+        <p class="help-text" style="margin-bottom:12px;">Selecciona los valores que quieres incluir. Sin selección = todos.</p>
+        <div class="filters-grid" id="filtersGrid"></div>
+      </div>
+    </div>
+
+    <!-- Subtotals config -->
+    <div class="panel" id="panelSubtotals">
+      <div class="panel-header" onclick="togglePanel('panelSubtotals')">
+        <h3>3 · Subtotales y totales</h3>
+        <span class="toggle-icon">▾</span>
+      </div>
+      <div class="panel-body">
+        <p class="help-text" style="margin-bottom:12px;">Configura cómo se calculan los subtotales por columna de filas.</p>
+        <div class="subtotals-grid" id="subtotalsGrid"></div>
+      </div>
+    </div>
+
+    <!-- Action bar -->
+    <div class="action-bar">
+      <button class="btn btn-primary" onclick="buildPivot()">⚙️ Generar tabla</button>
+      <button class="btn btn-secondary" onclick="exportCSV()">⬇ Exportar CSV</button>
+      <button class="btn btn-danger" onclick="resetAll()">✕ Reiniciar</button>
+    </div>
+
+    <!-- Pivot Output -->
+    <div id="pivotOutput"></div>
+
+    <!-- Chart -->
+    <div class="chart-container" id="chartContainer" style="display:none">
+      <div class="chart-header">
+        <h3 id="chartTitle">Gráfica de resultados</h3>
+        <div class="chart-type-btns">
+          <button onclick="setChartType('bar')" class="active" id="btnBar">Barras</button>
+          <button onclick="setChartType('line')" id="btnLine">Línea</button>
+          <button onclick="setChartType('pie')" id="btnPie">Pastel</button>
+          <button onclick="setChartType('radar')" id="btnRadar">Radar</button>
+        </div>
+      </div>
+      <canvas id="mainChart"></canvas>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let rawData = [];
+let headers = [];
+let colTypes = {};
+let selectedCols = new Set();
+let rowFields = [];
+let colFields = [];
+let valFields = []; // {field, agg}
+let filters = {};
+let subtotalConfig = {};
+let currentChart = null;
+let currentChartType = 'bar';
+let lastPivotData = null;
+
+// ─── File loading ───────────────────────────────────────────────
+document.getElementById('csvInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) loadCSV(file);
+});
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file && file.name.endsWith('.csv')) loadCSV(file);
+});
+
+
+function filterAvailableFields(text) {
+  const query = text.toLowerCase();
+
+  document.querySelectorAll('#fieldsGrid .field-chip').forEach(chip => {
+    const fieldName = chip.dataset.field.toLowerCase();
+    chip.style.display = fieldName.includes(query) ? '' : 'none';
+  });
+}
+
+function loadCSV(file) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const text = ev.target.result;
+    parseCSV(text);
+    document.getElementById('fileLabel').textContent = '📄 ' + file.name;
+    document.getElementById('uploadZone').style.display = 'none';
+    document.getElementById('configArea').style.display = 'block';
+  };
+  reader.readAsText(file);
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split('\n');
+  headers = lines[0].split(',').map(h => h.trim());
+  rawData = lines.slice(1).map(line => {
+    const vals = line.split(',').map(v => v.trim());
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = vals[i] || '');
+    return obj;
+  });
+  detectTypes();
+  document.getElementById('rowCount').textContent = rawData.length + ' filas';
+  buildFieldsUI();
+  buildFiltersUI();
+  buildSubtotalsUI();
+}
+
+function detectTypes() {
+  colTypes = {};
+  headers.forEach(h => {
+    const vals = rawData.map(r => r[h]).filter(v => v !== '');
+    const nums = vals.filter(v => !isNaN(v) && v !== '');
+    if (nums.length / vals.length > 0.8) colTypes[h] = 'num';
+    else if (vals.some(v => /^\d{4}-\d{2}-\d{2}/.test(v))) colTypes[h] = 'date';
+    else colTypes[h] = 'txt';
+  });
+}
+
+// ─── Fields UI ──────────────────────────────────────────────────
+function buildFieldsUI() {
+  const grid = document.getElementById('fieldsGrid');
+  grid.innerHTML = '';
+  headers.forEach(h => {
+    const chip = document.createElement('div');
+    chip.className = 'field-chip';
+    chip.dataset.field = h;
+    chip.innerHTML = `
+      <input type="checkbox" id="chk_${h}">
+      <label for="chk_${h}">${h}</label>
+      <span class="field-type type-${colTypes[h]}">${colTypes[h]}</span>
+    `;
+    chip.querySelector('input').addEventListener('change', ev => {
+      if (ev.target.checked) { selectedCols.add(h); chip.classList.add('active'); }
+      else { selectedCols.delete(h); chip.classList.remove('active'); removeFromRoles(h); }
+      updateFiltersForSelected();
+    });
+    chip.addEventListener('click', e => {
+      if (e.target.tagName !== 'INPUT') chip.querySelector('input').click();
+    });
+    grid.appendChild(chip);
+  });
+
+  // Add to role buttons
+  document.querySelectorAll('.role-zone').forEach(zone => {
+    zone.addEventListener('click', e => {
+      if (e.target.classList.contains('btn-add-role')) {
+        const role = e.target.dataset.role;
+        showAddRoleMenu(role, e.target);
+      }
+    });
+  });
+}
+
+function removeFromRoles(field) {
+  rowFields = rowFields.filter(f => f !== field);
+  colFields = colFields.filter(f => f !== field);
+  valFields = valFields.filter(f => f.field !== field);
+  renderRoleLists();
+  updateSubtotalsUI();
+  buildFiltersUI();
+}
+
+function addToRole(field, role) {
+  if (role === 'row' && !rowFields.includes(field)) { rowFields.push(field); }
+  else if (role === 'col' && !colFields.includes(field)) { colFields.push(field); }
+  else if (role === 'val' && !valFields.find(f => f.field === field)) {
+    const defaultAgg = colTypes[field] === 'num' ? 'sum' : 'count';
+    valFields.push({ field, agg: defaultAgg });
+  }
+  renderRoleLists();
+  updateSubtotalsUI();
+}
+
+function renderRoleLists() {
+  const makeItem = (field, role) => {
+    const div = document.createElement('div');
+    div.className = 'role-item';
+    if (role === 'val') {
+      const vf = valFields.find(f => f.field === field);
+      div.innerHTML = `
+        <span class="drag-handle">⠿</span>
+        <span class="ri-name">${field}</span>
+        <select onchange="changeAgg('${field}', this.value)">
+          <option value="sum" ${vf.agg==='sum'?'selected':''}>Suma</option>
+          <option value="avg" ${vf.agg==='avg'?'selected':''}>Promedio</option>
+          <option value="count" ${vf.agg==='count'?'selected':''}>Conteo</option>
+          <option value="countd" ${vf.agg==='countd'?'selected':''}>Conteo únicos</option>
+          <option value="min" ${vf.agg==='min'?'selected':''}>Mínimo</option>
+          <option value="max" ${vf.agg==='max'?'selected':''}>Máximo</option>
+          <option value="text" ${vf.agg==='text'?'selected':''}>Texto (primero)</option>
+        </select>
+        <button class="rm-btn" onclick="removeRole('${field}','${role}')">✕</button>
+      `;
+    } else {
+      div.innerHTML = `
+        <span class="drag-handle">⠿</span>
+        <span class="ri-name">${field}</span>
+        <button class="rm-btn" onclick="removeRole('${field}','${role}')">✕</button>
+      `;
+    }
+    return div;
+  };
+
+  const rowsList = document.getElementById('rowsList');
+  rowsList.innerHTML = '';
+  rowFields.forEach(f => rowsList.appendChild(makeItem(f, 'row')));
+
+  const colsList = document.getElementById('colsList');
+  colsList.innerHTML = '';
+  colFields.forEach(f => colsList.appendChild(makeItem(f, 'col')));
+
+  const valsList = document.getElementById('valsList');
+  valsList.innerHTML = '';
+  valFields.forEach(vf => valsList.appendChild(makeItem(vf.field, 'val')));
+
+  // Add buttons
+  const addBtn = role => {
+    const b = document.createElement('button');
+    b.className = 'btn btn-secondary';
+    b.style = 'font-size:12px;padding:4px 10px;margin-top:6px;';
+    b.textContent = '+ Agregar';
+    b.onclick = () => showAddRolePopup(role, b);
+    return b;
+  };
+  rowsList.appendChild(addBtn('row'));
+  colsList.appendChild(addBtn('col'));
+  valsList.appendChild(addBtn('val'));
+}
+
+function showAddRolePopup(role, btn) {
+  const available = [...selectedCols].filter(f => {
+    if (role === 'row') return !rowFields.includes(f) && !colFields.includes(f);
+    if (role === 'col') return !colFields.includes(f) && !rowFields.includes(f);
+    if (role === 'val') return !valFields.find(vf => vf.field === f);
+    return true;
+  });
+  if (!available.length) return;
+  const existing = document.getElementById('role-popup');
+  if (existing) existing.remove();
+  const popup = document.createElement('div');
+  popup.id = 'role-popup';
+  popup.style = `position:fixed;background:var(--surface3);border:1px solid var(--border2);border-radius:8px;padding:8px;z-index:999;box-shadow:var(--shadow);min-width:140px;`;
+  const rect = btn.getBoundingClientRect();
+  popup.style.top = (rect.bottom + 6) + 'px';
+  popup.style.left = rect.left + 'px';
+  available.forEach(f => {
+    const item = document.createElement('div');
+    item.style = 'padding:6px 10px;cursor:pointer;border-radius:5px;font-size:13px;color:var(--text);';
+    item.textContent = f;
+    item.onmouseenter = () => item.style.background = 'var(--surface2)';
+    item.onmouseleave = () => item.style.background = '';
+    item.onclick = () => { addToRole(f, role); popup.remove(); };
+    popup.appendChild(item);
+  });
+  document.body.appendChild(popup);
+  setTimeout(() => document.addEventListener('click', () => popup.remove(), { once: true }), 10);
+}
+
+function removeRole(field, role) {
+  if (role === 'row') rowFields = rowFields.filter(f => f !== field);
+  else if (role === 'col') colFields = colFields.filter(f => f !== field);
+  else valFields = valFields.filter(f => f.field !== field);
+  renderRoleLists();
+  updateSubtotalsUI();
+}
+
+function changeAgg(field, agg) {
+  const vf = valFields.find(f => f.field === field);
+  if (vf) vf.agg = agg;
+}
+
+// ─── Filters UI ─────────────────────────────────────────────────
+function buildFiltersUI() { updateFiltersForSelected(); }
+
+function updateFiltersForSelected() {
+  const grid = document.getElementById('filtersGrid');
+  grid.innerHTML = '';
+  [...selectedCols].forEach(field => {
+    const vals = [...new Set(rawData.map(r => r[field]))].sort();
+    if (vals.length <= 1) return;
+    const block = document.createElement('div');
+    block.className = 'filter-block';
+    block.innerHTML = `<label>${field}</label><div class="filter-options" id="fo_${field}"></div>`;
+    const fo = block.querySelector('.filter-options');
+    const all = document.createElement('span');
+    all.className = 'filter-tag selected';
+    all.textContent = 'Todos';
+    all.dataset.val = '__ALL__';
+    all.onclick = () => { filters[field] = []; fo.querySelectorAll('.filter-tag').forEach(t => t.classList.toggle('selected', t.dataset.val === '__ALL__')); };
+    fo.appendChild(all);
+    vals.forEach(v => {
+      const tag = document.createElement('span');
+      tag.className = 'filter-tag';
+      tag.textContent = v;
+      tag.dataset.val = v;
+      tag.onclick = () => {
+        if (!filters[field]) filters[field] = [];
+        const idx = filters[field].indexOf(v);
+        if (idx >= 0) { filters[field].splice(idx, 1); tag.classList.remove('selected'); }
+        else { filters[field].push(v); tag.classList.add('selected'); }
+        const hasAny = filters[field].length > 0;
+        all.classList.toggle('selected', !hasAny);
+      };
+      fo.appendChild(tag);
+    });
+    grid.appendChild(block);
+  });
+}
+
+// ─── Subtotals UI ───────────────────────────────────────────────
+function buildSubtotalsUI() { updateSubtotalsUI(); }
+
+function updateSubtotalsUI() {
+  const grid = document.getElementById('subtotalsGrid');
+  grid.innerHTML = '';
+  if (!rowFields.length) {
+    grid.innerHTML = '<p style="color:var(--text3);font-size:13px;">Agrega campos a Filas primero.</p>';
+    return;
+  }
+  const allAggs = [
+    { value: 'sum', label: 'Suma' },
+    { value: 'avg', label: 'Promedio' },
+    { value: 'count', label: 'Conteo' },
+    { value: 'min', label: 'Mínimo' },
+    { value: 'max', label: 'Máximo' },
+  ];
+  rowFields.forEach(field => {
+    if (!subtotalConfig[field]) subtotalConfig[field] = { show: true, agg: 'sum' };
+    const row = document.createElement('div');
+    row.className = 'subtotal-row';
+    const selectOpts = allAggs.map(a =>
+      `<option value="${a.value}" ${subtotalConfig[field].agg === a.value ? 'selected' : ''}>${a.label}</option>`
+    ).join('');
+    row.innerHTML = `
+      <input type="checkbox" ${subtotalConfig[field].show ? 'checked' : ''}
+        onchange="subtotalConfig['${field}'].show = this.checked">
+      <label>Subtotal de ${field}</label>
+      <select onchange="subtotalConfig['${field}'].agg = this.value">${selectOpts}</select>
+    `;
+    grid.appendChild(row);
+  });
+  // Grand total row
+  if (!subtotalConfig['__grand__']) subtotalConfig['__grand__'] = { show: true, agg: 'sum' };
+  const gRow = document.createElement('div');
+  gRow.className = 'subtotal-row';
+  gRow.style.borderColor = 'var(--accent)';
+  const selectOpts = allAggs.map(a =>
+    `<option value="${a.value}" ${subtotalConfig['__grand__'].agg === a.value ? 'selected' : ''}>${a.label}</option>`
+  ).join('');
+  gRow.innerHTML = `
+    <input type="checkbox" ${subtotalConfig['__grand__'].show ? 'checked' : ''}
+      onchange="subtotalConfig['__grand__'].show = this.checked">
+    <label>Total general</label>
+    <select onchange="subtotalConfig['__grand__'].agg = this.value">${selectOpts}</select>
+  `;
+  grid.appendChild(gRow);
+}
+
+// ─── Pivot computation ──────────────────────────────────────────
+function getFilteredData() {
+  return rawData.filter(row => {
+    for (const [field, vals] of Object.entries(filters)) {
+      if (vals && vals.length > 0 && !vals.includes(row[field])) return false;
+    }
+    return true;
+  });
+}
+
+function aggregate(records, field, agg) {
+  if (!records.length) return agg === 'text' ? '—' : 0;
+  const vals = records.map(r => r[field]);
+  switch (agg) {
+    case 'sum': return vals.reduce((a, b) => a + (parseFloat(b) || 0), 0);
+    case 'avg': { const nums = vals.map(v => parseFloat(v)).filter(v => !isNaN(v)); return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0; }
+    case 'count': return vals.length;
+    case 'countd': return new Set(vals).size;
+    case 'min': return Math.min(...vals.map(v => parseFloat(v)).filter(v => !isNaN(v)));
+    case 'max': return Math.max(...vals.map(v => parseFloat(v)).filter(v => !isNaN(v)));
+    case 'text': return vals[0] || '—';
+    default: return vals.length;
+  }
+}
+
+function formatVal(val, agg) {
+  if (agg === 'text') return val;
+  if (typeof val === 'number') {
+    if (agg === 'count' || agg === 'countd') return Math.round(val).toLocaleString('es');
+    return Number(val.toFixed(2)).toLocaleString('es', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  }
+  return val;
+}
+
+function groupBy(data, fields) {
+  const result = {};
+  data.forEach(row => {
+    let cur = result;
+    fields.forEach((f, i) => {
+      const key = row[f];
+      if (!cur[key]) cur[key] = i === fields.length - 1 ? [] : {};
+      cur = cur[key];
+    });
+    if (Array.isArray(cur)) cur.push(row);
+  });
+  return result;
+}
+
+function flatKeys(obj, depth) {
+  if (depth === 0) return [[]];
+  const result = [];
+  Object.keys(obj).forEach(k => {
+    if (depth === 1) result.push([k]);
+    else flatKeys(obj[k], depth - 1).forEach(sub => result.push([k, ...sub]));
+  });
+  return result;
+}
+
+function getLeaves(obj, depth) {
+  if (depth === 0) return obj;
+  const result = {};
+  Object.entries(obj).forEach(([k, v]) => result[k] = getLeaves(v, depth - 1));
+  return result;
+}
+
+function buildPivot() {
+  const data = getFilteredData();
+  if (!data.length) { showEmpty('Sin datos para los filtros seleccionados'); return; }
+  if (!rowFields.length && !colFields.length && !valFields.length) {
+    showEmpty('Agrega al menos un campo a Filas, Columnas o Valores'); return;
+  }
+
+  lastPivotData = { data, rowFields, colFields, valFields, subtotalConfig };
+
+  const outputDiv = document.getElementById('pivotOutput');
+
+  // Simple mode: no row/col grouping
+  if (!rowFields.length && !colFields.length) {
+    const tbody = valFields.map(vf => {
+      const val = aggregate(data, vf.field, vf.agg);
+      return `<tr><td>${vf.field}</td><td class="num">${formatVal(val, vf.agg)}</td></tr>`;
+    }).join('');
+    outputDiv.innerHTML = `
+      <div class="pivot-wrapper">
+        <table class="pivot">
+          <thead><tr><th>Medida</th><th class="col-header">Valor</th></tr></thead>
+          <tbody>${tbody}</tbody>
+        </table>
+      </div>`;
+    updateChart([{ label: 'Resultado', data: valFields.map(vf => aggregate(data, vf.field, vf.agg)) }],
+      valFields.map(vf => vf.field));
+    return;
+  }
+
+  // Group data by row fields
+  const colUniqueVals = colFields.length
+    ? [...new Set(data.map(r => colFields.map(f => r[f]).join(' › ')))]
+    : ['__val__'];
+
+  const rowGrouped = groupBy(data, rowFields);
+  const rowKeys = flatKeys(rowGrouped, rowFields.length);
+
+  // ─── Build hierarchical column headers ──────────────────────────
+
+  // Split column values into levels (e.g. "2024 › Enero › Norte")
+  const colLevels = colUniqueVals.map(v => v.split(' › '));
+  const colDepth = colLevels.length ? colLevels[0].length : 0;
+  
+  function buildThead() {
+    let html = '';
+    const hasRealCols = colFields.length > 0;
+  
+    // ── Case 1: Hierarchical column headers ─────────────────────
+    if (hasRealCols) {
+  
+      for (let level = 0; level < colDepth; level++) {
+        html += '<tr>';
+  
+        // Row headers only once (rowspan across column levels + value row)
+        if (level === 0) {
+          html += rowFields
+            .map(f => `<th rowspan="${colDepth + 1}">${f}</th>`)
+            .join('');
+        }
+  
+        let lastValue = null;
+        let span = 0;
+  
+        colLevels.forEach(col => {
+          const value = col[level];
+  
+          if (value === lastValue) {
+            span += valFields.length;
+          } else {
+            if (lastValue !== null) {
+              html += `<th colspan="${span}" class="col-group">${lastValue}</th>`;
+            }
+            lastValue = value;
+            span = valFields.length;
+          }
+        });
+  
+        if (lastValue !== null) {
+          html += `<th colspan="${span}" class="col-group">${lastValue}</th>`;
+        }
+  
+        html += '</tr>';
+      }
+  
+      // Leaf-level value headers (aligned correctly)
+      html += '<tr>';
+      colLevels.forEach(() => {
+        valFields.forEach(vf => {
+          html += `<th class="col-header">${aggLabel(vf)}</th>`;
+        });
+      });
+      html += '</tr>';
+  
+    }
+    // ── Case 2: No column fields (flat values only) ─────────────
+    else {
+      html += '<tr>';
+      rowFields.forEach(f => html += `<th>${f}</th>`);
+      valFields.forEach(vf => html += `<th class="col-header">${aggLabel(vf)}</th>`);
+      html += '</tr>';
+    }
+  
+    return html;
+  }  
+
+  let tbodyHTML = '';
+  const grandTotals = colUniqueVals.flatMap(() => valFields.map(() => []));
+
+  function getGroupRecords(keys) {
+    let cur = rowGrouped;
+    keys.forEach((k, i) => { cur = cur[k]; });
+    return cur;
+  }
+
+  function getAllRecords(node) {
+    if (Array.isArray(node)) return node;
+    return Object.values(node).flatMap(v => getAllRecords(v));
+  }
+
+  function buildRow(keys, level, records) {
+    
+  const rowCells = rowFields.map((f, i) => {
+    return `<td>${keys[i] ?? ''}</td>`;
+  }).join('');
+
+  
+    const valCells = colUniqueVals.flatMap(() => {
+      return valFields.map(vf => {
+        const val = aggregate(records, vf.field, vf.agg);
+        return `<td class="num">${formatVal(val, vf.agg)}</td>`;
+      });
+    }).join('');
+  
+    return `<tr>${rowCells}${valCells}</tr>`;
+  }
+
+  function buildSubtotalRow(keys, level) {
+    const field = rowFields[level - 1];
+    const cfg = subtotalConfig[field];
+    if (!cfg || !cfg.show) return '';
+    let groupRecs = rowGrouped;
+    keys.slice(0, level).forEach(k => { groupRecs = groupRecs[k]; });
+    const records = getAllRecords(groupRecs);
+    const label = keys.slice(0, level).join(' › ') + ' (subtotal)';
+    const labelCells = rowFields.map((f, i) => {
+      if (i < level - 1) return `<td></td>`;
+      if (i === level - 1) return `<td class="${level > 1 ? 'indent-' + (level-1) : ''}" style="color:var(--accent2);font-style:italic;">${label}</td>`;
+      return `<td></td>`;
+    }).join('');
+    const valCells = colUniqueVals.flatMap(cv => {
+      return valFields.map(vf => {
+        let recs = records;
+        if (colFields.length) recs = records.filter(r => colFields.map(f => r[f]).join(' › ') === cv);
+        const val = aggregate(recs, vf.field, cfg.agg);
+        return `<td class="num">${formatVal(val, cfg.agg)}</td>`;
+      });
+    }).join('');
+    return `<tr class="subtotal-row">${labelCells}${valCells}</tr>`;
+  }
+
+  // Recursive row builder
+  function renderLevel(node, keys, level) {
+    let html = '';
+    const childKeys = Object.keys(node);
+    childKeys.forEach((key, idx) => {
+      const newKeys = [...keys, key];
+      const child = node[key];
+      if (Array.isArray(child)) {
+        html += buildRow(newKeys, level, child);
+      } else {
+        html += renderLevel(child, newKeys, level + 1);
+        if (rowFields.length > 1) html += buildSubtotalRow(newKeys, level);
+      }
+    });
+    return html;
+  }
+
+  tbodyHTML = renderLevel(rowGrouped, [], 1);
+
+  // Grand total
+  let grandTotalHTML = '';
+
+  if (subtotalConfig['__grand__'] && subtotalConfig['__grand__'].show) {
+    const gcfg = subtotalConfig['__grand__'];
+  
+    // Etiqueta "Total general"
+    const labelCells = rowFields.map((f, i) =>
+      i === 0 ? `<td>Total general</td>` : `<td></td>`
+    ).join('');
+  
+    // Valores del total general (calculados desde los datos reales)
+    const valCells = colUniqueVals.flatMap(cv => {
+      return valFields.map(vf => {
+  
+        let filtered = getFilteredData();
+  
+        // Aplicar filtros de columnas si existen
+        if (colFields.length) {
+          filtered = filtered.filter(r =>
+            colFields.map(f => r[f]).join(' › ') === cv
+          );
+        }
+  
+        const val = aggregate(filtered, vf.field, gcfg.agg);
+  
+        return `<td class="num">${formatVal(val, gcfg.agg)}</td>`;
+      });
+    }).join('');
+  
+    grandTotalHTML = `<tr class="total-row">${labelCells}${valCells}</tr>`;
+  }
+
+  const tableHTML = `
+    <div class="pivot-wrapper" style="max-height:500px;overflow:auto;">
+      <table class="pivot">
+        <thead>
+          ${buildThead()}
+        </thead>
+        <tbody>
+          ${tbodyHTML}${grandTotalHTML}
+        </tbody>
+      </table>
+    </div>`;
+
+  outputDiv.innerHTML = tableHTML;
+
+  // Build chart data
+  const chartLabels = [];
+  const chartDatasets = [];
+  const colors = ['#6c63ff','#38bdf8','#34d399','#fbbf24','#f87171','#a78bfa','#fb923c'];
+  colUniqueVals.forEach((cv, ci) => {
+    valFields.forEach((vf, vi) => {
+      const dsIdx = ci * valFields.length + vi;
+      const label = colFields.length ? cv + (valFields.length > 1 ? ' · ' + vf.field : '') : aggLabel(vf);
+      const dsData = [];
+      rowKeys.forEach(keys => {
+        if (ci === 0 && vi === 0) chartLabels.push(keys.join(' › '));
+        let recs = rowGrouped;
+        keys.forEach(k => recs = recs[k]);
+        const records = Array.isArray(recs) ? recs : getAllRecords(recs);
+        let filtered = records;
+        if (colFields.length) filtered = records.filter(r => colFields.map(f => r[f]).join(' › ') === cv);
+        dsData.push(aggregate(filtered, vf.field, vf.agg));
+      });
+      chartDatasets.push({ label, data: dsData, backgroundColor: colors[dsIdx % colors.length] + 'aa', borderColor: colors[dsIdx % colors.length], borderWidth: 2 });
+    });
+  });
+
+  updateChart(chartDatasets, chartLabels);
+}
+
+function aggLabel(vf) {
+  const labels = { sum: 'Suma', avg: 'Promedio', count: 'Conteo', countd: 'Únicos', min: 'Mínimo', max: 'Máximo', text: 'Texto' };
+  return `${vf.field} (${labels[vf.agg] || vf.agg})`;
+}
+
+function showEmpty(msg) {
+  document.getElementById('pivotOutput').innerHTML = `
+    <div class="empty-state">
+      <div class="big">📭</div>
+      <p>${msg}</p>
+    </div>`;
+  document.getElementById('chartContainer').style.display = 'none';
+}
+
+// ─── Chart ──────────────────────────────────────────────────────
+function updateChart(datasets, labels) {
+  document.getElementById('chartContainer').style.display = 'block';
+  if (currentChart) currentChart.destroy();
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  const isPie = currentChartType === 'pie';
+  const chartData = isPie
+    ? { labels: labels, datasets: [{ data: datasets[0]?.data || [], backgroundColor: ['#6c63ff99','#38bdf899','#34d39999','#fbbf2499','#f8717199','#a78bfa99','#fb923c99'], borderColor: ['#6c63ff','#38bdf8','#34d399','#fbbf24','#f87171','#a78bfa','#fb923c'], borderWidth: 2 }] }
+    : { labels, datasets };
+
+  currentChart = new Chart(ctx, {
+    type: currentChartType,
+    data: chartData,
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { labels: { color: '#9b99b0', font: { size: 12 } } },
+        tooltip: { backgroundColor: '#1f1f2a', titleColor: '#e8e6f0', bodyColor: '#9b99b0', borderColor: '#2e2e3e', borderWidth: 1 }
+      },
+      scales: isPie || currentChartType === 'radar' ? {} : {
+        x: { ticks: { color: '#9b99b0', font: { size: 11 } }, grid: { color: '#2e2e3e' } },
+        y: { ticks: { color: '#9b99b0', font: { size: 11 } }, grid: { color: '#2e2e3e' } }
+      }
+    }
+  });
+}
+
+function setChartType(type) {
+  currentChartType = type;
+  document.querySelectorAll('.chart-type-btns button').forEach(b => b.classList.remove('active'));
+  document.getElementById('btn' + type.charAt(0).toUpperCase() + type.slice(1)).classList.add('active');
+  if (lastPivotData) buildPivot();
+}
+
+// ─── Utilities ──────────────────────────────────────────────────
+function togglePanel(id) {
+  document.getElementById(id).classList.toggle('collapsed');
+}
+
+function exportCSV() {
+  const table = document.querySelector('table.pivot');
+  if (!table) return;
+  let csv = '';
+  table.querySelectorAll('tr').forEach(row => {
+    const cells = [...row.querySelectorAll('th,td')].map(c => '"' + c.textContent.trim() + '"');
+    csv += cells.join(',') + '\n';
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'tabla_dinamica.csv';
+  a.click();
+}
+
+function resetAll() {
+  location.reload();
+}
+
+// Init role lists
+renderRoleLists();
+</script>
+</body>
+</html>

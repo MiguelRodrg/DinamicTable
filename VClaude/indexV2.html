@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PivotCSV — Tabla Dinámica</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:           #f8f9fa;
+      --surface:      #ffffff;
+      --surface-alt:  #f3f4f7;
+      --border:       #d6d9e5;
+      --border-light: #e8eaef;
+      --text:         #1a1d2e;
+      --text-muted:   #6b7280;
+      --accent:       #0066cc;
+      --accent-light: #e6f0ff;
+      --success:      #059669;
+      --danger:       #dc2626;
+      --shadow-sm:    0 2px 8px rgba(26,29,46,.06);
+      --shadow-md:    0 4px 16px rgba(26,29,46,.1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* ── Header ─────────────────────────────────────────── */
+    header {
+      border-bottom: 1px solid var(--border-light);
+      padding: 24px 40px;
+      display: flex; align-items: center; gap: 20px;
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
+    }
+    header .logo {
+      font-family: 'Source Sans 3', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.3px;
+    }
+    header .logo span { color: var(--text); font-weight: 700; }
+    header p {
+      font-size: .9rem;
+      color: var(--text-muted);
+      font-weight: 400;
+      letter-spacing: 0.3px;
+    }
+
+    /* ── Main ───────────────────────────────────────────── */
+    main { max-width: 1200px; margin: 0 auto; padding: 40px 32px 80px; }
+
+    /* ── Section titles ─────────────────────────────────── */
+    .section-title {
+      font-size: .8rem;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+    }
+
+    /* ── Upload zone ────────────────────────────────────── */
+    #drop-zone {
+      border: 2px dashed var(--border-light);
+      border-radius: 12px;
+      padding: 48px 28px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s, box-shadow .2s;
+      background: var(--surface);
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    #drop-zone:hover, #drop-zone.drag-over {
+      border-color: var(--accent);
+      background: var(--accent-light);
+      box-shadow: var(--shadow-md);
+    }
+    #drop-zone .dz-icon {
+      font-size: 2.4rem;
+      margin-bottom: 12px;
+      display: block;
+    }
+    #drop-zone p { color: var(--text-muted); font-size: .95rem; line-height: 1.5; }
+    #drop-zone strong { color: var(--text); font-weight: 600; }
+    #file-input { display: none; }
+
+    /* ── Status ─────────────────────────────────────────── */
+    #file-status {
+      font-size: .9rem;
+      padding: 10px 16px;
+      border-radius: 8px;
+      display: none;
+      margin-bottom: 28px;
+      font-weight: 500;
+      border-left: 4px solid;
+    }
+    #file-status.success { background: rgba(5,150,105,.08); color: var(--success); border-left-color: var(--success); }
+    #file-status.error   { background: rgba(220,38,38,.08); color: var(--danger); border-left-color: var(--danger); }
+
+    /* ── Config section ─────────────────────────────────── */
+    #config-section { margin-top: 8px; }
+
+    /* ── Available fields pool ──────────────────────────── */
+    #available-pool {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      padding: 16px;
+      min-height: 80px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-content: flex-start;
+      margin-bottom: 28px;
+      box-shadow: var(--shadow-sm);
+    }
+    .empty-hint {
+      color: var(--text-muted);
+      font-size: .85rem;
+      align-self: center;
+      font-style: italic;
+      font-weight: 400;
+    }
+
+    /* ── Field chip (available) ─────────────────────────── */
+    .field-chip {
+      background: var(--accent-light);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: .85rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-weight: 500;
+      cursor: grab;
+      user-select: none;
+      transition: background .15s, border-color .15s, transform .1s;
+      display: flex; align-items: center; gap: 6px;
+      color: var(--accent);
+    }
+    .field-chip:hover { background: var(--accent); color: white; transform: translateY(-2px); box-shadow: var(--shadow-md); }
+    .field-chip.is-dragging { opacity: .5; }
+    .field-chip .chip-drag { font-size: .7rem; }
+
+    /* ── Groups container ───────────────────────────────── */
+    .groups-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 780px) {
+      .groups-row { grid-template-columns: 1fr; }
+    }
+
+    .group-box {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    .group-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex; align-items: center; gap: 12px;
+      background: var(--surface-alt);
+    }
+    .group-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .group-dot.col  { background: var(--accent); }
+    .group-dot.row  { opacity: 0.3; }
+    .group-dot.val  { background: var(--success); }
+
+    .group-title {
+      font-size: .85rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      color: var(--text);
+    }
+    .group-subtitle {
+      font-size: .75rem;
+      color: var(--text-muted);
+      margin-left: auto;
+      font-weight: 400;
+    }
+
+    .drop-zone-inner {
+      min-height: 90px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: background .15s;
+    }
+    .drop-zone-inner.drag-over {
+      background: var(--accent-light);
+      outline: 2px dashed var(--accent);
+      outline-offset: -4px;
+      border-radius: 6px;
+    }
+
+    .drop-hint-inner {
+      color: var(--text-muted);
+      font-size: .8rem;
+      text-align: center;
+      padding: 14px 0;
+      font-style: italic;
+      font-weight: 400;
+    }
+
+    /* ── Group items ────────────────────────────────────── */
+    .group-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: grab;
+      font-size: .85rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-weight: 500;
+      user-select: none;
+      transition: border-color .15s, background .15s;
+    }
+    .group-item:hover { border-color: var(--accent); background: var(--accent-light); }
+    .group-item .drag-handle { color: var(--text-muted); cursor: grab; font-size: .75rem; }
+    .group-item .item-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+    .item-controls { display: flex; gap: 4px; flex-shrink: 0; }
+    .ctrl-btn {
+      background: none;
+      border: 1px solid var(--border-light);
+      border-radius: 4px;
+      color: var(--text-muted);
+      width: 24px; height: 24px;
+      font-size: .75rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: color .15s, border-color .15s, background .15s;
+      padding: 0;
+      font-weight: 600;
+    }
+    .ctrl-btn:hover { color: var(--text); border-color: var(--accent); background: var(--accent-light); }
+    .ctrl-btn.remove { color: var(--danger); }
+    .ctrl-btn.remove:hover { border-color: var(--danger); background: rgba(220,38,38,.08); }
+
+    /* ── Validation ─────────────────────────────────────── */
+    #validation-area { margin-bottom: 20px; }
+    .val-msg {
+      font-size: .9rem;
+      padding: 9px 14px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      border-left: 4px solid;
+      font-weight: 500;
+    }
+    .val-msg.error { background: rgba(220,38,38,.08); color: var(--danger); border-left-color: var(--danger); }
+    .val-msg.info  { background: rgba(0,102,204,.08); color: var(--accent); border-left-color: var(--accent); }
+
+    /* ── Generate button ────────────────────────────────── */
+    #generate-btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 32px;
+      font-family: 'Source Sans 3', sans-serif;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s, box-shadow .2s;
+      letter-spacing: 0.2px;
+      box-shadow: var(--shadow-sm);
+    }
+    #generate-btn:disabled { opacity: .45; cursor: not-allowed; transform: none !important; }
+    #generate-btn:not(:disabled):hover { transform: translateY(-2px); box-shadow: var(--shadow-md); opacity: .95; }
+
+    /* ── Output section (LIGHT THEME BELOW) ─────────────── */
+    #output-section { margin-top: 48px; display: block !important; }
+    #output-meta {
+      font-size: .95rem;
+      color: var(--text);
+      margin-bottom: 20px;
+      line-height: 1.6;
+      font-weight: 500;
+    }
+    #output-meta strong { color: var(--accent); font-weight: 600; }
+
+    #table-wrapper {
+      overflow-x: auto;
+      border: 1px solid var(--border-light);
+      border-radius: 10px;
+      background: var(--surface);
+      box-shadow: var(--shadow-md);
+    }
+
+    /* ── Pivot Table ────────────────────────────────────── */
+    .pivot-table {
+      border-collapse: collapse;
+      font-size: .9rem;
+      min-width: 100%;
+      font-family: 'Source Sans 3', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    
+    .pivot-table th {
+      background: linear-gradient(135deg, #f3f4f7 0%, #e8eaef 100%);
+      color: var(--text);
+      font-weight: 600;
+      padding: 12px 16px;
+      border: 1px solid var(--border-light);
+      text-align: left;
+      letter-spacing: 0.3px;
+      font-size: .85rem;
+      line-height: 1.4;
+    }
+    .pivot-table th.th-value { color: var(--accent); font-weight: 700; }
+    .pivot-table th.th-sub   { color: var(--success); font-weight: 600; }
+
+    .pivot-table td {
+      border: 1px solid var(--border-light);
+      padding: 10px 16px;
+      vertical-align: middle;
+      height: auto;
+    }
+    
+    .pivot-table .group-cell {
+      font-weight: 600;
+      color: var(--text);
+      border-right: 2px solid var(--border);
+      background: var(--surface-alt);
+      padding: 11px 16px;
+    }
+    
+    .pivot-table .lv1 { background: rgba(0,102,204,.04); color: var(--accent); }
+    .pivot-table .lv2 { background: var(--surface); color: var(--text); }
+    
+    .pivot-table .data-val, .pivot-table .count-val {
+      text-align: right;
+      font-family: 'IBM Plex Mono', monospace;
+      color: var(--text);
+      font-weight: 500;
+      letter-spacing: 0.2px;
+    }
+    
+    .pivot-table .val-name-cell { 
+      color: var(--text-muted); 
+      font-weight: 500;
+      font-size: .88rem;
+    }
+    
+    .pivot-table .empty-st { background: #f9f9f9; border-color: #efefef; }
+
+    .pivot-table .subtotal-label {
+      font-weight: 600;
+      color: var(--success);
+      font-size: .88rem;
+      background: rgba(5,150,105,.05);
+      font-style: normal;
+    }
+    
+    .pivot-table .subtotal-value {
+      text-align: right;
+      font-family: 'IBM Plex Mono', monospace;
+      font-weight: 700;
+      color: var(--success);
+      background: rgba(5,150,105,.05);
+      letter-spacing: 0.2px;
+    }
+    
+    .pivot-table .grand-total-row td {
+      background: linear-gradient(90deg, rgba(0,102,204,.08) 0%, transparent 100%);
+      font-weight: 700;
+      border-top: 2px solid var(--accent);
+      border-bottom: 2px solid var(--accent);
+    }
+    
+    .pivot-table .grand-total-label { 
+      color: var(--accent); 
+      font-size: .9rem; 
+      letter-spacing: 1px;
+      font-weight: 700;
+    }
+    
+    .pivot-table .grand-total-value {
+      text-align: right;
+      font-family: 'IBM Plex Mono', monospace;
+      color: var(--accent);
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    hr.divider { border: none; border-top: 1px solid var(--border-light); margin: 40px 0; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">pivot<span>CSV</span></div>
+    <p>Generador de tablas dinámicas desde archivos CSV</p>
+  </div>
+</header>
+
+<main>
+
+  <!-- ─── Upload ─────────────────────────────────────────── -->
+  <p class="section-title">1 · Importar archivo</p>
+  <div id="drop-zone">
+    <span class="dz-icon">📂</span>
+    <p><strong>Arrastra tu archivo CSV aquí</strong> o haz clic para seleccionar</p>
+    <p style="margin-top:4px;font-size:.78rem">Solo archivos .csv con encabezados en la primera fila</p>
+  </div>
+  <input type="file" id="file-input" accept=".csv">
+  <div id="file-status"></div>
+
+  <!-- ─── Config ─────────────────────────────────────────── -->
+  <div id="config-section" hidden>
+    <hr class="divider">
+    <p class="section-title">2 · Campos disponibles — arrastra hacia los grupos</p>
+
+    <div id="available-pool">
+      <span class="empty-hint">Cargando campos…</span>
+    </div>
+
+    <p class="section-title">3 · Configurar grupos</p>
+    <div class="groups-row">
+
+      <!-- Columnas -->
+      <div class="group-box">
+        <div class="group-header">
+          <span class="group-dot col"></span>
+          <span class="group-title">COLUMNAS</span>
+          <span class="group-subtitle">nivel superior → inferior</span>
+        </div>
+        <div class="drop-zone-inner" id="zone-columns" data-group="columns">
+          <span class="drop-hint-inner">Arrastra campos aquí</span>
+        </div>
+      </div>
+
+      <!-- Filas -->
+      <div class="group-box" hidden>
+        <div class="group-header">
+          <span class="group-dot row"></span>
+          <span class="group-title">FILAS</span>
+          <span class="group-subtitle">subniveles de columnas</span>
+        </div>
+        <div class="drop-zone-inner" id="zone-rows" data-group="rows">
+          <span class="drop-hint-inner">Arrastra campos aquí</span>
+        </div>
+      </div>
+
+      <!-- Valores -->
+      <div class="group-box">
+        <div class="group-header">
+          <span class="group-dot val"></span>
+          <span class="group-title">VALORES</span>
+          <span class="group-subtitle">único campo</span>
+        </div>
+        <div class="drop-zone-inner" id="zone-value" data-group="value">
+          <span class="drop-hint-inner">Arrastra un campo aquí</span>
+        </div>
+      </div>
+
+    </div><!-- /groups-row -->
+
+    <div id="validation-area"></div>
+    <button id="generate-btn" disabled>▶ Generar Tabla Dinámica</button>
+  </div><!-- /config-section -->
+
+  <!-- ─── Output ─────────────────────────────────────────── -->
+  <div id="output-section" hidden>
+    <hr class="divider">
+    <p class="section-title">4 · Resultado</p>
+    <div id="output-meta"></div>
+    <div id="table-wrapper">
+      <div id="table-container"></div>
+    </div>
+  </div>
+
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
